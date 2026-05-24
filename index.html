@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>小倉駅 出発逆算アプリ</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Hiragino Kaku Gothic ProN','Meiryo',sans-serif;background:#f5f4f0;color:#1a1a1a;min-height:100vh;padding:20px 16px 40px}
+h1{font-size:20px;font-weight:700;margin-bottom:4px}
+.sub{font-size:13px;color:#666;margin-bottom:18px}
+.card{background:#fff;border:1px solid #e8e6e0;border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.sec-title{font-size:11px;font-weight:600;color:#999;letter-spacing:.08em;text-transform:uppercase;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.row:last-child{margin-bottom:0}
+label{font-size:13px;color:#555;min-width:120px}
+input[type=number],input[type=time]{font-size:14px;padding:7px 10px;border:1px solid #ddd;border-radius:8px;background:#fafaf8;color:#1a1a1a;font-family:inherit}
+input[type=number]{width:72px}
+input[type=time]{width:110px}
+input:focus{outline:2px solid #1a56db;border-color:transparent}
+/* モード切替 */
+.mode-bar{display:flex;gap:0;margin-bottom:16px;border-radius:10px;overflow:hidden;border:1px solid #ddd}
+.mbtn{flex:1;padding:10px 8px;font-size:13px;cursor:pointer;background:#fafaf8;color:#555;border:none;font-family:inherit;transition:all .15s;text-align:center;line-height:1.3}
+.mbtn.on{background:#1a56db;color:#fff}
+/* 行き先タブ */
+.tbar{display:flex;gap:7px;margin-bottom:14px;flex-wrap:wrap}
+.tab{padding:8px 14px;border:1px solid #ddd;border-radius:9px;font-size:13px;cursor:pointer;background:#fff;color:#555;transition:all .15s;font-family:inherit}
+.tab.on{background:#1a56db;color:#fff;border-color:#1a56db}
+/* 曜日 */
+.dbar{display:flex}
+.dbtn{padding:7px 16px;font-size:12px;border:1px solid #ddd;cursor:pointer;background:#fafaf8;color:#555;font-family:inherit;transition:all .15s}
+.dbtn:first-child{border-radius:8px 0 0 8px}
+.dbtn:last-child{border-radius:0 8px 8px 0;border-left:none}
+.dbtn.on{background:#1a56db;color:#fff;border-color:#1a56db}
+/* チップ */
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px}
+.chip{background:#fff;border:1px solid #e8e6e0;border-radius:8px;padding:5px 10px;font-size:12px;color:#666}
+.chip b{color:#1a1a1a;font-weight:600}
+/* 現在時刻 */
+.now-line{font-size:12px;color:#999;margin-bottom:10px}
+.now-line span{font-weight:700;color:#1a1a1a}
+/* 結果 */
+.rbox{background:#fff;border-radius:14px;border:1px solid #e8e6e0;overflow:hidden}
+.rlabel{font-size:12px;color:#999;padding:12px 16px 0;margin-bottom:8px}
+.tc{padding:12px 16px;border-bottom:1px solid #f0eeea}
+.tc:last-child{border-bottom:none}
+.tc-top{display:flex;align-items:center;gap:10px}
+.tt{font-size:20px;font-weight:700;min-width:52px;font-variant-numeric:tabular-nums;color:#1a1a1a}
+.tn{font-size:13px;color:#666;flex:1}
+.arr-time{font-size:12px;color:#999;white-space:nowrap}
+.badge{font-size:13px;font-weight:600;border-radius:8px;padding:5px 11px;white-space:nowrap}
+.ok{color:#166534;background:#dcfce7}
+.warn{color:#92400e;background:#fef3c7}
+.ng{color:#991b1b;background:#fee2e2}
+.tc-sub{font-size:11px;color:#aaa;margin-top:7px;padding-top:7px;border-top:1px solid #f5f4f0;line-height:1.6}
+.tc-sub .hl{color:#1a56db;font-weight:600}
+/* 区切り */
+.section-hidden{display:none}
+@media(prefers-color-scheme:dark){
+  body{background:#141414;color:#f0f0f0}
+  .card,.rbox,.tc,.tab,.dbtn,.chip,.mbtn{background:#1e1e1e;border-color:#333}
+  input{background:#2a2a2a;border-color:#444;color:#f0f0f0}
+  .tt{color:#f0f0f0}.tn,.arr-time{color:#aaa}.rlabel,.now-line{color:#666}
+  .chip{color:#aaa}.chip b{color:#f0f0f0}
+  .tab.on,.dbtn.on,.mbtn.on{background:#3b70e0;border-color:#3b70e0}
+  .tc{border-bottom-color:#2a2a2a}.tc-sub{border-top-color:#2a2a2a;color:#666}
+  .mode-bar{border-color:#444}
+}
+</style>
+</head>
+<body>
+
+<h1>小倉駅 出発逆算アプリ</h1>
+<p class="sub">片野駅（北九州モノレール）経由</p>
+
+<!-- モード切替 -->
+<div class="mode-bar">
+  <button class="mbtn on" id="m0" onclick="setMode(0)">📅 今から<br>次の電車を探す</button>
+  <button class="mbtn" id="m1" onclick="setMode(1)">🎯 到着時刻から<br>逆算する</button>
+</div>
+
+<!-- 行き先 -->
+<div class="tbar">
+  <button class="tab on" onclick="sd(1,this)">博多行き 新幹線</button>
+  <button class="tab" onclick="sd(2,this)">下関行き</button>
+  <button class="tab" onclick="sd(0,this)">博多行き 特急</button>
+</div>
+
+<!-- 設定カード -->
+<div class="card">
+  <div class="sec-title">移動時間の設定</div>
+  <div class="row"><label>家 → 片野駅まで</label><input type="number" id="wk" value="10" min="1" max="60"><span style="font-size:13px;color:#888">分</span></div>
+  <div class="row"><label>片野駅での余裕</label><input type="number" id="mm" value="3" min="0" max="20"><span style="font-size:13px;color:#888">分</span></div>
+  <div class="row"><label>小倉駅での余裕</label><input type="number" id="km" value="7" min="0" max="30"><span style="font-size:13px;color:#888">分</span></div>
+
+  <!-- 到着時刻逆算モードのみ表示 -->
+  <div id="arrive-row" class="row section-hidden" style="margin-top:4px">
+    <label>目標到着時刻</label>
+    <input type="time" id="arrive" value="09:00" step="300">
+    <span style="font-size:12px;color:#888">に着きたい</span>
+  </div>
+
+  <div class="row" style="margin-top:4px">
+    <label>曜日</label>
+    <div class="dbar">
+      <button class="dbtn on" id="bw" onclick="sd2('w')">平日</button>
+      <button class="dbtn" id="bh" onclick="sd2('h')">土日祝</button>
+    </div>
+  </div>
+</div>
+
+<div class="chips" id="chips"></div>
+<div class="now-line" id="nowline"></div>
+<div id="res"></div>
+
+<script>
+const MR=7;
+const MW={
+  w:{5:[58],6:[11,24,36,48],7:[0,9,16,23,30,37,44,51,58],8:[5,12,19,26,33,39,46,59],9:[9,19,29,39,49,59],10:[9,19,29,39,49,59],11:[9,19,29,39,49,59],12:[9,19,29,39,49,59],13:[9,19,29,39,49,59],14:[9,19,29,39,49,59],15:[9,19,29,39,49,59],16:[9,19,29,39,49,59],17:[9,19,29,39,49,59],18:[9,19,29,39,49,59],19:[9,19,29,39,49,59],20:[9,19,29,39,49,59],21:[9,19,29,39,49],22:[4,19,35,50],23:[5,23,43]},
+  h:{5:[58],6:[13,28,43,58],7:[9,19,29,39,49,59],8:[9,19,29,39,49,59],9:[9,19,29,39,49,59],10:[9,19,29,39,49,59],11:[9,19,29,39,49,59],12:[9,19,29,39,49,59],13:[9,19,29,39,49,59],14:[9,19,29,39,49,59],15:[9,19,29,39,49,59],16:[9,19,29,39,49,59],17:[9,19,29,39,49,59],18:[9,19,29,39,49,59],19:[9,19,29,39,49,59],20:[9,19,29,39,49,59],21:[9,19,29,39,49],22:[4,19,35,50],23:[5,23,43]}
+};
+
+// 特急の小倉→博多所要時間（便ごと。きらめきは55分、ソニックは50分、その他は50分）
+const TOKKYUU=[
+  {t:'05:57',n:'きらめき1号 博多行',ride:55},{t:'06:15',n:'ソニック202号 博多行',ride:50},
+  {t:'06:43',n:'ソニック2号 博多行',ride:50},{t:'06:56',n:'かささぎ101号 肥前鹿島行',ride:50},
+  {t:'07:09',n:'リレーかもめ9号 武雄温泉行',ride:50},{t:'07:31',n:'ソニック4号 博多行',ride:50},
+  {t:'07:41',n:'きらめき3号 博多行',ride:55},{t:'08:09',n:'ソニック6号 博多行',ride:50},
+  {t:'08:45',n:'ソニック8号 博多行',ride:50},{t:'09:19',n:'ソニック10号 博多行',ride:50},
+  {t:'09:39',n:'ソニック12号 博多行',ride:50},{t:'10:05',n:'ソニック14号 博多行',ride:50},
+  {t:'10:24',n:'きらめき101号 博多行',ride:55},{t:'10:40',n:'ソニック16号 博多行',ride:50},
+  {t:'11:05',n:'ソニック18号 博多行',ride:50},{t:'11:40',n:'ソニック20号 博多行',ride:50},
+  {t:'12:05',n:'ソニック22号 博多行',ride:50},{t:'12:40',n:'ソニック24号 博多行',ride:50},
+  {t:'13:05',n:'ソニック26号 博多行',ride:50},{t:'13:40',n:'ソニック28号 博多行',ride:50},
+  {t:'14:05',n:'ソニック30号 博多行',ride:50},{t:'14:40',n:'ソニック32号 博多行',ride:50},
+  {t:'15:05',n:'ソニック34号 博多行',ride:50},{t:'15:19',n:'36ぷらす3 博多行',ride:50},
+  {t:'15:40',n:'ソニック36号 博多行',ride:50},{t:'16:05',n:'ソニック38号 博多行',ride:50},
+  {t:'16:40',n:'ソニック40号 博多行',ride:50},{t:'17:05',n:'ソニック42号 博多行',ride:50},
+  {t:'17:40',n:'ソニック44号 博多行',ride:50},{t:'18:05',n:'ソニック46号 博多行',ride:50},
+  {t:'18:40',n:'ソニック48号 博多行',ride:50},{t:'19:05',n:'ソニック50号 博多行',ride:50},
+  {t:'19:21',n:'きらめき5号 博多行',ride:55},{t:'19:40',n:'ソニック52号 博多行',ride:50},
+  {t:'20:05',n:'ソニック54号 博多行',ride:50},{t:'20:40',n:'ソニック56号 博多行',ride:50},
+  {t:'21:14',n:'にちりんシーガイア14号 博多行',ride:50},{t:'21:41',n:'ソニック58号 博多行',ride:50},
+  {t:'22:31',n:'かささぎ201号 佐賀行',ride:50},{t:'23:02',n:'ソニック60号 博多行',ride:50}
+];
+
+// 新幹線：こだまは17分、のぞみ・みずほ・ひかり・さくらは15分
+const SHINKANSEN=[
+  {t:'06:34',n:'こだま871号 博多行',ride:17},{t:'06:57',n:'こだま873号 博多行',ride:17},
+  {t:'07:16',n:'こだま875号 博多行',ride:17},{t:'07:33',n:'こだま877号 博多行',ride:17},
+  {t:'07:41',n:'さくら401号 鹿児島中央行',ride:15},{t:'07:55',n:'こだま879号 博多行',ride:17},
+  {t:'08:04',n:'こだま881号 博多行',ride:17},{t:'08:13',n:'みずほ601号 鹿児島中央行',ride:15},
+  {t:'08:26',n:'こだま931号 博多行',ride:17},{t:'08:35',n:'こだま883号 博多行',ride:17},
+  {t:'08:49',n:'さくら741号 鹿児島中央行',ride:15},{t:'08:56',n:'こだま933号 博多行',ride:17},
+  {t:'09:03',n:'ひかり681号 博多行',ride:15},{t:'09:10',n:'さくら743号 鹿児島中央行',ride:15},
+  {t:'09:24',n:'のぞみ101号 博多行',ride:15},{t:'09:36',n:'みずほ603号 鹿児島中央行',ride:15},
+  {t:'09:43',n:'こだま935号 博多行',ride:17},{t:'09:54',n:'ひかり731号 博多行',ride:15},
+  {t:'10:03',n:'みずほ605号 鹿児島中央行',ride:15},{t:'10:09',n:'のぞみ103号 博多行',ride:15},
+  {t:'10:20',n:'さくら745号 鹿児島中央行',ride:15},{t:'10:31',n:'のぞみ99号 博多行',ride:15},
+  {t:'10:36',n:'のぞみ1号 博多行',ride:15},{t:'10:49',n:'こだま937号 博多行',ride:17},
+  {t:'10:54',n:'のぞみ3号 博多行',ride:15},{t:'11:05',n:'のぞみ113号 博多行',ride:15},
+  {t:'11:09',n:'さくら747号 鹿児島中央行',ride:15},{t:'11:14',n:'のぞみ5号 博多行',ride:15},
+  {t:'11:30',n:'のぞみ7号 博多行',ride:15},{t:'11:43',n:'さくら749号 鹿児島中央行',ride:15},
+  {t:'11:47',n:'こだま941号 博多行',ride:17},{t:'11:54',n:'のぞみ9号 博多行',ride:15},
+  {t:'12:03',n:'のぞみ119号 博多行',ride:15},{t:'12:07',n:'みずほ607号 鹿児島中央行',ride:15},
+  {t:'12:14',n:'のぞみ11号 博多行',ride:15},{t:'12:23',n:'のぞみ121号 博多行',ride:15},
+  {t:'12:30',n:'のぞみ13号 博多行',ride:15},{t:'12:34',n:'こだま943号 博多行',ride:17},
+  {t:'12:44',n:'さくら751号 鹿児島中央行',ride:15},{t:'12:54',n:'のぞみ15号 博多行',ride:15},
+  {t:'13:03',n:'のぞみ127号 博多行',ride:15},{t:'13:14',n:'のぞみ17号 博多行',ride:15},
+  {t:'13:34',n:'こだま945号 博多行',ride:17},{t:'13:43',n:'さくら753号 鹿児島中央行',ride:15},
+  {t:'13:47',n:'のぞみ135号 博多行',ride:15},{t:'13:54',n:'のぞみ19号 博多行',ride:15},
+  {t:'14:14',n:'のぞみ21号 博多行',ride:15},{t:'14:34',n:'こだま947号 博多行',ride:17},
+  {t:'14:43',n:'さくら755号 鹿児島中央行',ride:15},{t:'14:47',n:'のぞみ143号 博多行',ride:15},
+  {t:'14:54',n:'のぞみ23号 博多行',ride:15},{t:'15:14',n:'のぞみ25号 博多行',ride:15},
+  {t:'15:34',n:'こだま949号 博多行',ride:17},{t:'15:43',n:'さくら757号 鹿児島中央行',ride:15},
+  {t:'15:54',n:'のぞみ27号 博多行',ride:15},{t:'16:14',n:'のぞみ29号 博多行',ride:15},
+  {t:'16:34',n:'こだま951号 博多行',ride:17},{t:'16:43',n:'さくら759号 鹿児島中央行',ride:15},
+  {t:'16:54',n:'のぞみ31号 博多行',ride:15},{t:'17:14',n:'のぞみ33号 博多行',ride:15},
+  {t:'17:34',n:'こだま953号 博多行',ride:17},{t:'17:43',n:'さくら761号 鹿児島中央行',ride:15},
+  {t:'17:54',n:'のぞみ35号 博多行',ride:15},{t:'18:07',n:'みずほ609号 鹿児島中央行',ride:15},
+  {t:'18:14',n:'のぞみ37号 博多行',ride:15},{t:'18:25',n:'こだま885号 博多行',ride:17},
+  {t:'18:34',n:'こだま955号 博多行',ride:17},{t:'18:43',n:'さくら763号 鹿児島中央行',ride:15},
+  {t:'18:54',n:'のぞみ39号 博多行',ride:15},{t:'19:07',n:'みずほ611号 鹿児島中央行',ride:15},
+  {t:'19:14',n:'のぞみ41号 博多行',ride:15},{t:'19:23',n:'のぞみ179号 博多行',ride:15},
+  {t:'19:34',n:'こだま957号 博多行',ride:17},{t:'19:43',n:'さくら765号 鹿児島中央行',ride:15},
+  {t:'19:54',n:'のぞみ43号 博多行',ride:15},{t:'20:07',n:'さくら767号 鹿児島中央行',ride:15},
+  {t:'20:14',n:'のぞみ45号 博多行',ride:15},{t:'20:34',n:'こだま959号 博多行',ride:17},
+  {t:'20:43',n:'さくら769号 鹿児島中央行',ride:15},{t:'20:54',n:'のぞみ47号 博多行',ride:15},
+  {t:'21:07',n:'みずほ613号 鹿児島中央行',ride:15},{t:'21:14',n:'のぞみ49号 博多行',ride:15},
+  {t:'21:29',n:'のぞみ51号 博多行',ride:15},{t:'21:34',n:'こだま961号 博多行',ride:17},
+  {t:'21:43',n:'さくら771号 鹿児島中央行',ride:15},{t:'21:54',n:'のぞみ53号 博多行',ride:15},
+  {t:'22:03',n:'みずほ615号 鹿児島中央行',ride:15},{t:'22:14',n:'のぞみ55号 博多行',ride:15},
+  {t:'22:34',n:'こだま965号 博多行',ride:17},{t:'22:43',n:'さくら773号 熊本行',ride:15},
+  {t:'22:54',n:'のぞみ57号 博多行',ride:15},{t:'23:22',n:'こだま967号 博多行',ride:17},
+  {t:'23:36',n:'のぞみ59号 博多行',ride:15}
+];
+
+// 下関行き（発車時刻・到着時刻・所要分）
+const SHIMO=[
+  {t:'05:47',n:'下関行',a:'06:01',ride:14},{t:'06:14',n:'下関行',a:'06:28',ride:14},
+  {t:'06:23',n:'下関行',a:'06:39',ride:16},{t:'06:32',n:'下関行',a:'06:50',ride:18},
+  {t:'07:08',n:'下関行',a:'07:23',ride:15},{t:'07:20',n:'下関行',a:'07:34',ride:14},
+  {t:'07:33',n:'下関行',a:'07:50',ride:17},{t:'07:47',n:'下関行',a:'08:01',ride:14},
+  {t:'08:01',n:'下関行',a:'08:16',ride:15},{t:'08:17',n:'下関行',a:'08:34',ride:17},
+  {t:'08:24',n:'下関行',a:'08:41',ride:17},{t:'08:42',n:'下関行',a:'08:55',ride:13},
+  {t:'09:14',n:'下関行',a:'09:27',ride:13},{t:'09:30',n:'下関行',a:'09:43',ride:13},
+  {t:'09:41',n:'下関行',a:'09:54',ride:13},{t:'10:13',n:'下関行',a:'10:26',ride:13},
+  {t:'10:46',n:'下関行',a:'10:59',ride:13},{t:'11:11',n:'下関行',a:'11:24',ride:13},
+  {t:'11:43',n:'下関行',a:'11:56',ride:13},{t:'12:12',n:'下関行',a:'12:25',ride:13},
+  {t:'12:38',n:'下関行',a:'12:51',ride:13},{t:'12:56',n:'下関行',a:'13:09',ride:13},
+  {t:'13:32',n:'下関行',a:'13:45',ride:13},{t:'13:54',n:'下関行',a:'14:07',ride:13},
+  {t:'14:27',n:'下関行',a:'14:40',ride:13},{t:'14:53',n:'下関行',a:'15:06',ride:13},
+  {t:'15:12',n:'下関行',a:'15:25',ride:13},{t:'15:43',n:'下関行',a:'15:56',ride:13},
+  {t:'16:13',n:'下関行',a:'16:26',ride:13},{t:'16:37',n:'下関行',a:'16:50',ride:13},
+  {t:'17:01',n:'下関行',a:'17:14',ride:13},{t:'17:12',n:'下関行',a:'17:25',ride:13},
+  {t:'17:29',n:'下関行',a:'17:42',ride:13},{t:'17:45',n:'下関行',a:'17:58',ride:13},
+  {t:'18:00',n:'下関行',a:'18:13',ride:13},{t:'18:14',n:'下関行',a:'18:27',ride:13},
+  {t:'18:27',n:'下関行',a:'18:40',ride:13},{t:'18:59',n:'下関行',a:'19:12',ride:13},
+  {t:'19:20',n:'下関行',a:'19:33',ride:13},{t:'19:39',n:'下関行',a:'19:52',ride:13},
+  {t:'19:51',n:'下関行',a:'20:04',ride:13},{t:'20:02',n:'下関行',a:'20:15',ride:13},
+  {t:'20:35',n:'下関行',a:'20:48',ride:13},{t:'20:52',n:'下関行',a:'21:05',ride:13},
+  {t:'21:42',n:'下関行',a:'21:55',ride:13},{t:'22:10',n:'下関行',a:'22:23',ride:13},
+  {t:'22:31',n:'下関行',a:'22:44',ride:13},{t:'22:49',n:'下関行',a:'23:02',ride:13},
+  {t:'23:17',n:'下関行',a:'23:30',ride:13},{t:'23:41',n:'下関行',a:'23:54',ride:13}
+];
+
+const TR=[TOKKYUU,SHINKANSEN,SHIMO];
+let di=1,dy='w',mode=0;
+
+function setMode(m){
+  mode=m;
+  document.getElementById('m0').classList.toggle('on',m===0);
+  document.getElementById('m1').classList.toggle('on',m===1);
+  document.getElementById('arrive-row').classList.toggle('section-hidden',m===0);
+  render();
+}
+function sd(i,el){di=i;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));el.classList.add('on');render();}
+function sd2(d){dy=d;document.getElementById('bw').classList.toggle('on',d==='w');document.getElementById('bh').classList.toggle('on',d==='h');render();}
+
+function tm(s){const[h,m]=s.split(':').map(Number);return h*60+m;}
+function ft(m){m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
+
+function getMT(){
+  const tbl=MW[dy],res=[];
+  for(const h in tbl)tbl[h].forEach(m=>res.push(+h*60+m));
+  return res.sort((a,b)=>a-b);
+}
+function bestMono(need){
+  const v=getMT().filter(t=>t<=need-MR);
+  return v.length?v[v.length-1]:null;
+}
+
+function buildCard(r, nm, wk, mm, km){
+  const dep=tm(r.t);
+  const arrMin=dep+r.ride;
+  const md=bestMono(dep-km);
+
+  let body=`<div class="tc"><div class="tc-top">
+    <span class="tt">${r.t}</span>
+    <span class="tn">${r.n}</span>
+    <span class="arr-time">→ ${ft(arrMin)}着</span>
+  </div>`;
+
+  if(md===null){
+    body+=`<div style="margin-top:8px"><span class="badge ng">モノレールなし</span></div>`;
+    body+=`</div><div class="tc-sub">この時間帯に接続するモノレールがありません</div>`;
+  } else {
+    const arr=md+MR, lh=md-mm-wk, df=lh-nm;
+    let bc='badge ok',lb;
+    if(df<0){bc='badge ng';lb='出発済み';}else if(df<10){bc='badge warn';lb='今すぐ！';}else{lb=df+'分後に出発';}
+    const slack=dep-arr;
+    body+=`<div style="display:flex;align-items:center;gap:12px;margin-top:10px;flex-wrap:wrap">
+      <div>
+        <div style="font-size:11px;color:#999;margin-bottom:2px">家を出る時刻</div>
+        <div style="font-size:34px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums">${ft(lh)}</div>
+      </div>
+      <span class="${bc}">${lb}</span>
+    </div>`;
+    body+=`<div class="tc-sub" style="margin-top:8px">
+      片野 <span class="hl">${ft(md)}</span>発 ▸
+      小倉 <span class="hl">${ft(arr)}</span>着（余裕${slack}分）▸
+      ${di===2?r.t+'発 '+ft(arrMin)+'着':'小倉 '+r.t+'発 ▸ 到着 '+ft(arrMin)}
+    </div>`;
+  }
+  return body+'</div>';
+}
+
+function render(){
+  const wk=+document.getElementById('wk').value||0;
+  const mm=+document.getElementById('mm').value||0;
+  const km=+document.getElementById('km').value||0;
+  const now=new Date(),nm=now.getHours()*60+now.getMinutes();
+  const trains=TR[di];
+
+  const destLabel=di===0?'博多（特急）':di===1?'博多（新幹線）':'下関';
+  document.getElementById('chips').innerHTML=
+    `<div class="chip">家→片野 <b>${wk}分</b></div>`+
+    `<div class="chip">片野余裕 <b>${mm}分</b></div>`+
+    `<div class="chip">モノレール <b>7分</b></div>`+
+    `<div class="chip">小倉余裕 <b>${km}分</b></div>`;
+  document.getElementById('nowline').innerHTML=`現在時刻 <span>${ft(nm)}</span>`;
+
+  let html='';
+
+  if(mode===0){
+    // 今から次の電車モード
+    const up=trains.filter(r=>tm(r.t)>=nm-2).slice(0,6);
+    if(!up.length){
+      html='<p style="color:#999;font-size:14px">本日の運行は終了しました。</p>';
+    } else {
+      html='<div class="rbox"><div class="rlabel">直近6本 ▸ 家を出る時刻</div>';
+      up.forEach(r=>{ html+=buildCard(r,nm,wk,mm,km); });
+      html+='</div>';
+    }
+  } else {
+    // 到着時刻逆算モード
+    const arrStr=document.getElementById('arrive').value;
+    if(!arrStr){ html='<p style="color:#999;font-size:14px">到着時刻を入力してください。</p>'; }
+    else {
+      const targetArr=tm(arrStr);
+      // 目標到着時刻までに着く電車を絞り込み（到着が目標以前）
+      const valid=trains.filter(r=>{
+        const arrMin=tm(r.t)+r.ride;
+        return arrMin<=targetArr;
+      });
+      if(!valid.length){
+        html=`<p style="color:#999;font-size:14px">${arrStr}までに着く電車が見つかりません。</p>`;
+      } else {
+        // 最後の3本を表示（目標に一番近い電車群）
+        const show=valid.slice(-3);
+        html=`<div class="rbox"><div class="rlabel">${arrStr}までに${destLabel}に着ける電車</div>`;
+        show.forEach(r=>{ html+=buildCard(r,nm,wk,mm,km); });
+        html+='</div>';
+
+        // 最速到着の電車も別枠で
+        const fastest=valid[valid.length-1];
+        const fastArr=tm(fastest.t)+fastest.ride;
+        if(fastArr<targetArr){
+          const margin=targetArr-fastArr;
+          html+=`<p style="font-size:12px;color:#999;margin-top:10px">※ いちばん遅い便でも <b style="color:#1a1a1a">${arrStr}の${margin}分前</b>（${ft(fastArr)}）に到着します。</p>`;
+        }
+      }
+    }
+  }
+
+  document.getElementById('res').innerHTML=html;
+}
+
+document.querySelectorAll('input').forEach(el=>el.addEventListener('input',render));
+render();
+setInterval(render,30000);
+</script>
+</body>
+</html>
